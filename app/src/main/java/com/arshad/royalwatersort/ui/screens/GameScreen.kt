@@ -126,10 +126,11 @@ fun GameScreen(
             vm.toast("Ad not available right now.")
             return
         }
-        AdManager.showRewarded(
+        AdManager.showRewardedWhenReady(
             act,
             onRewarded = onReward,
             onUnavailable = { vm.toast("Ad not ready yet. Please try again in a moment.") },
+            onLoading = { vm.toast("Loading ad...") },
         )
     }
 

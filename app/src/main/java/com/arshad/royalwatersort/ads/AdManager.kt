@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
+import android.util.Log
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.foundation.background
@@ -103,6 +104,8 @@ object AdManager : DefaultLifecycleObserver {
     private const val GAP_AFTER_FULLSCREEN_MS = 30_000L               // breathing room between full-screen ads
     private const val INTERSTITIAL_GAP_MS = 15_000L
 
+    private const val TAG = "RoyalAds"
+    private const val REWARDED_WAIT_MS = 5_000L
     private const val PREFS = "royal_ads"
     private const val KEY_FIRST_OPEN_DONE = "first_open_done"
     private const val KEY_LAST_APP_OPEN = "last_app_open"
@@ -203,6 +206,7 @@ object AdManager : DefaultLifecycleObserver {
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    Log.w(TAG, "AppOpen load failed: code=${error.code} msg=${error.message}")
                     appOpenLoading = false
                     main.postDelayed({ loadAppOpen() }, retryDelay(appOpenRetry++))
                 }
@@ -309,6 +313,7 @@ object AdManager : DefaultLifecycleObserver {
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    Log.w(TAG, "Interstitial load failed: code=${error.code} msg=${error.message}")
                     interstitialLoading = false
                     main.postDelayed({ loadInterstitial() }, retryDelay(interstitialRetry++))
                 }
@@ -377,12 +382,43 @@ object AdManager : DefaultLifecycleObserver {
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    Log.w(TAG, "Rewarded load failed: code=${error.code} msg=${error.message}")
                     rewardedLoading = false
                     rewardedReady = false
                     main.postDelayed({ loadRewarded() }, retryDelay(rewardedRetry++))
                 }
             },
         )
+    }
+
+    private var waitingForRewarded = false
+
+    /**
+     * If no rewarded ad is ready yet, starts loading and waits up to [REWARDED_WAIT_MS] for it
+     * ([onLoading] runs first so the UI can say "Loading ad..."), then shows it.
+     * Falls back to [onUnavailable] if it still isn't ready.
+     */
+    fun showRewardedWhenReady(
+        activity: Activity,
+        onRewarded: () -> Unit,
+        onUnavailable: () -> Unit,
+        onLoading: () -> Unit,
+    ) {
+        if (rewardedAd != null || isShowingFullScreen) {
+            showRewarded(activity, onRewarded, onUnavailable)
+            return
+        }
+        if (waitingForRewarded) return // ignore repeat taps while waiting
+        waitingForRewarded = true
+        loadRewarded()
+        onLoading()
+        scope.launch {
+            val start = SystemClock.elapsedRealtime()
+            while (rewardedAd == null && SystemClock.elapsedRealtime() - start < REWARDED_WAIT_MS) delay(100)
+            waitingForRewarded = false
+            if (activity.isFinishing) return@launch
+            showRewarded(activity, onRewarded, onUnavailable)
+        }
     }
 
     /**
