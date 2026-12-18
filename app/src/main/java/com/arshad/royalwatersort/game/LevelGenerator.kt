@@ -67,6 +67,12 @@ object LevelGenerator {
         val rng = Random(level * 7919L + 2026L)
         val tutorial = level == 1
 
+        // Hardest levels after level 10: impossible with the 1 open empty bottle,
+        // solvable only after the player unlocks one locked bottle (rewarded ad).
+        if (spec.type == LevelType.HARDEST && level > UNLOCK_REQUIRED_AFTER) {
+            generateUnlockRequired(spec, rng)?.let { return it }
+        }
+
         // More walks -> pick a more mixed (harder) board.
         val wantedHits = if (tutorial) 1 else when (spec.type) {
             LevelType.NORMAL -> 3
@@ -113,6 +119,51 @@ object LevelGenerator {
             bottles += Bottle(id = openLayers.size + k, isLocked = true)
         }
         return Level(spec, bottles, maxOf(bestPar, spec.colorCount))
+    }
+
+    /** Hardest levels above this number need an unlocked bottle to be solved. */
+    const val UNLOCK_REQUIRED_AFTER = 10
+
+    /**
+     * Builds a board that has NO solution with its 1 open empty bottle, but IS solvable
+     * once a second empty bottle (= one unlocked bottle) is available.
+     * Returns null if nothing suitable is found (caller then uses the normal generator).
+     */
+    private fun generateUnlockRequired(spec: LevelSpec, rng: Random): Level? {
+        var bestProven: List<List<Int>>? = null
+        var bestProvenMix = -1f
+        var bestProvenPar = 0
+        var provenCount = 0
+        var attempts = 0
+        while (attempts < 800 && provenCount < 3) {
+            attempts++
+            // Walk with 2 empty bottles = the state after unlocking one bottle.
+            val walk = reverseWalk(spec.colorCount, 2, rng, 1200, stopAtFirstHit = false) ?: continue
+            val withUnlock = walk.layers
+            val emptyAt = withUnlock.indexOfFirst { it.isEmpty() }
+            val openOnly = withUnlock.filterIndexed { i, _ -> i != emptyAt } // exactly 1 empty left
+
+            // Must be provably impossible without the unlock (search exhausted, not just out of budget)...
+            if (!PuzzleSolver.provablyUnsolvable(openOnly, budget = 150_000)) continue
+            // ...and must be solvable with the unlock.
+            val solution = PuzzleSolver.solve(withUnlock, budget = 60_000) ?: continue
+
+            provenCount++
+            if (walk.mix > bestProvenMix) {
+                bestProven = openOnly
+                bestProvenMix = walk.mix
+                bestProvenPar = solution.size
+            }
+        }
+        val layers = bestProven ?: return null
+
+        val poolSize = minOf(MAX_COLORS, maxOf(spec.colorCount + 2, 6))
+        val colorMap = (0 until poolSize).shuffled(rng).take(spec.colorCount)
+        val openLayers = layers.map { l -> l.map { colorMap[it] } }.shuffled(rng)
+        val bottles = ArrayList<Bottle>(openLayers.size + spec.lockedEmpty)
+        openLayers.forEachIndexed { i, l -> bottles += Bottle(id = i, layers = l) }
+        repeat(spec.lockedEmpty) { k -> bottles += Bottle(id = openLayers.size + k, isLocked = true) }
+        return Level(spec, bottles, maxOf(bestProvenPar, spec.colorCount))
     }
 
     // ------------------------------------------------------------------ reverse walk
@@ -223,8 +274,17 @@ object PuzzleSolver {
     }
 
     /** @return list of (fromIndex, toIndex) into [start], or null if not found within [budget]. */
-    fun solve(start: List<List<Int>>, budget: Int = 60_000): List<Pair<Int, Int>>? {
-        if (solved(start)) return emptyList()
+    fun solve(start: List<List<Int>>, budget: Int = 60_000): List<Pair<Int, Int>>? = search(start, budget).first
+
+    /** true only if the WHOLE search space was explored within [budget] and no solution exists. */
+    fun provablyUnsolvable(start: List<List<Int>>, budget: Int = 150_000): Boolean {
+        val (solution, exhausted) = search(start, budget)
+        return solution == null && exhausted
+    }
+
+    /** @return (solution or null, true if the search finished without hitting the budget) */
+    private fun search(start: List<List<Int>>, budget: Int): Pair<List<Pair<Int, Int>>?, Boolean> {
+        if (solved(start)) return emptyList<Pair<Int, Int>>() to true
         val visited = HashSet<String>()
         visited.add(key(start))
         val stack = ArrayDeque<Frame>()
@@ -240,14 +300,14 @@ object PuzzleSolver {
             top.next++
             val nextState = apply(top.state, mv)
             if (solved(nextState)) {
-                return stack.map { f -> f.moves[f.next - 1] }.map { it.from to it.to }
+                return stack.map { f -> f.moves[f.next - 1] }.map { it.from to it.to } to true
             }
             if (!visited.add(key(nextState))) continue
             nodes++
-            if (nodes > budget) return null
+            if (nodes > budget) return null to false
             stack.addLast(Frame(nextState, orderedMoves(nextState)))
         }
-        return null
+        return null to true
     }
 
     private fun complete(t: List<Int>) = t.size == BOTTLE_CAPACITY && t.all { it == t[0] }
