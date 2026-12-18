@@ -155,14 +155,6 @@ fun GameScreen(
                 Column(Modifier.fillMaxSize()) {
                     GameTopBar(state, progress.coins, onHome, onSettings)
 
-                    AnimatedVisibility(
-                        visible = state.lockedCount > 0 && !state.loading,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        LockedBanner(state.lockedCount)
-                    }
-
                     Box(
                         Modifier
                             .weight(1f)
