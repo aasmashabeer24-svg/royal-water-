@@ -26,9 +26,8 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Android SDK is preinstalled on ubuntu-latest (ANDROID_HOME is set).
+      # Gradle downloads any missing SDK platform automatically.
       - name: Make gradlew executable
         run: chmod +x gradlew
 
