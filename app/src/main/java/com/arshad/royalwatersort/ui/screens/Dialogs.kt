@@ -118,8 +118,8 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
             Step("2", "Tap another bottle to pour. The top colors must match, or the bottle must be empty, and there must be space.")
             Step("3", "Fill each bottle with 4 layers of ONE color. It gets a royal crown 👑 and is locked as done.")
             Step("🔒", "Hard and Hardest levels have 2 locked empty bottles. Watch 1 ad to unlock the bottle you tapped. The other one stays locked.")
-            Tool(RoyalIcons.Undo, "Undo", "Take back a move. 1 free per level, then watch an ad.")
-            Tool(RoyalIcons.Hint, "Hint", "Shows a good next move.")
+            Tool(RoyalIcons.Undo, "Undo", "Take back a move. 2 free per level, then watch an ad.")
+            Tool(RoyalIcons.Hint, "Hint", "Shows a good next move. 2 free per level, then watch an ad.")
             Tool(Icons.Filled.Refresh, "Restart", "Start the level again.")
             Tool(RoyalIcons.Bottle, "+Bottle", "Watch an ad for 1 extra empty bottle (max 1 per level).")
         }

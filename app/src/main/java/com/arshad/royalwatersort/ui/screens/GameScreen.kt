@@ -175,7 +175,13 @@ fun GameScreen(
                                 else -> watchRewarded { vm.undo(paidWithAd = true) }
                             }
                         },
-                        onHint = { vm.requestHint() },
+                        onHint = {
+                            when {
+                                state.busy -> Unit
+                                state.freeHintLeft > 0 -> vm.requestHint(paidWithAd = false)
+                                else -> watchRewarded { vm.requestHint(paidWithAd = true) }
+                            }
+                        },
                         onAddBottle = {
                             when {
                                 state.busy -> Unit
@@ -307,11 +313,15 @@ private fun GameToolbar(
         ToolButton(Icons.Filled.Refresh, "Restart", onRestart)
         ToolButton(
             RoyalIcons.Undo, "Undo", onUndo,
-            badge = if (state.freeUndoLeft > 0) "1 FREE" else "AD",
+            badge = if (state.freeUndoLeft > 0) "${state.freeUndoLeft} FREE" else "AD",
             badgeColor = if (state.freeUndoLeft > 0) Royal.Emerald else Royal.Ruby,
             dimmed = !state.canUndo,
         )
-        ToolButton(RoyalIcons.Hint, "Hint", onHint)
+        ToolButton(
+            RoyalIcons.Hint, "Hint", onHint,
+            badge = if (state.freeHintLeft > 0) "${state.freeHintLeft} FREE" else "AD",
+            badgeColor = if (state.freeHintLeft > 0) Royal.Emerald else Royal.Ruby,
+        )
         ToolButton(
             RoyalIcons.Bottle, "+Bottle", onAddBottle,
             badge = if (state.extraBottleUsed) "MAX" else "AD",

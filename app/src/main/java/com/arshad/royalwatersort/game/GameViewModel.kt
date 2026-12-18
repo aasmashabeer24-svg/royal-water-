@@ -39,7 +39,8 @@ data class GameUiState(
     val selectedId: Int? = null,
     val moves: Int = 0,
     val par: Int = 0,
-    val freeUndoLeft: Int = 1,
+    val freeUndoLeft: Int = 2,
+    val freeHintLeft: Int = 2,
     val historySize: Int = 0,
     val extraBottleUsed: Boolean = false,
     val hint: Pair<Int, Int>? = null,          // (fromId, toId)
@@ -112,7 +113,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             type = lvl.spec.type,
             bottles = bottles,
             par = lvl.par,
-            freeUndoLeft = 1,
+            freeUndoLeft = 2,
+            freeHintLeft = 2,
             extraBottleUsed = extraAdded,
             showTutorial = showTutorial,
         )
@@ -312,7 +314,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         SoundManager.haptic(Haptic.MEDIUM)
     }
 
-    fun requestHint() {
+    /** Hint: first 2 per level are free; after that a rewarded ad is needed ([paidWithAd] = true). */
+    fun requestHint(paidWithAd: Boolean = false) {
         val s = _state.value
         if (s.busy) return
         hintJob?.cancel()
@@ -326,7 +329,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 toast(msg)
                 SoundManager.play(Sfx.ERROR, volume = 0.7f)
             } else {
-                _state.update { it.copy(hint = move, selectedId = null) }
+                _state.update {
+                    it.copy(
+                        hint = move,
+                        selectedId = null,
+                        freeHintLeft = if (paidWithAd) it.freeHintLeft else (it.freeHintLeft - 1).coerceAtLeast(0),
+                    )
+                }
                 SoundManager.play(Sfx.COIN, volume = 0.6f)
             }
         }
