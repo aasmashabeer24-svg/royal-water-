@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark royal window background so there is never a white flash on launch -->
+    <style name="Theme.RoyalWaterSort" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/royal_night</item>
+        <item name="android:statusBarColor">@color/royal_night</item>
+        <item name="android:navigationBarColor">@color/royal_night</item>
+        <item name="android:colorAccent">@color/royal_gold</item>
+    </style>
+</resources>
