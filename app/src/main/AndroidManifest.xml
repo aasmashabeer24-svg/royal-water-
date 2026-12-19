@@ -13,10 +13,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.RoyalWaterSort">
 
-        <!-- AdMob App ID. TEST ID below. Replace with your REAL App ID before publishing. -->
+        <!-- AdMob App ID (real). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-7320553706117279~4980475184" />
 
         <!-- Faster start: SDK initialises and loads ads on background threads -->
         <meta-data

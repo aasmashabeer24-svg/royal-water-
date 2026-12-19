@@ -1,0 +1,58 @@
+name: Build Release AAB
+
+# Builds the signed .aab for Google Play.
+# Needs 3 repository secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS
+# (Settings -> Secrets and variables -> Actions). Run it from the Actions tab (Run workflow).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          AL: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ] || [ -z "$AL" ]; then
+            echo "::error::Missing secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS"
+            exit 1
+          fi
+
+      - name: Restore keystore
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          AL: ${{ secrets.KEY_ALIAS }}
+        run: |
+          echo "$KS" | base64 -d > "$GITHUB_WORKSPACE/release.jks"
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$PW"
+            echo "keyAlias=$AL"
+            echo "keyPassword=$PW"
+          } > keystore.properties
+
+      - name: Build release AAB
+        run: chmod +x gradlew && ./gradlew :app:bundleRelease --stacktrace
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Royal-Water-Sort-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error

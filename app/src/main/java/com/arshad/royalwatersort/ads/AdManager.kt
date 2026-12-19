@@ -78,10 +78,10 @@ object AdManager : DefaultLifecycleObserver {
 
     /** Paste your REAL ad unit IDs from the AdMob console here before publishing. */
     private object RealIds {
-        const val APP_OPEN = "REAL_APP_OPEN_ID"
-        const val BANNER = "REAL_BANNER_ID"
-        const val INTERSTITIAL = "REAL_INTERSTITIAL_ID"
-        const val REWARDED = "REAL_REWARDED_ID"
+        const val APP_OPEN = "ca-app-pub-7320553706117279/3434267252"
+        const val BANNER = "ca-app-pub-7320553706117279/2354311847"
+        const val INTERSTITIAL = "ca-app-pub-7320553706117279/4691508608"
+        const val REWARDED = "ca-app-pub-7320553706117279/4499936918"
     }
 
     /**
@@ -89,7 +89,7 @@ object AdManager : DefaultLifecycleObserver {
      * For the store release: fill RealIds, put your real App ID in AndroidManifest.xml, then set this to false.
      * (If a real ID still starts with "REAL_", the test ID is used automatically, so nothing breaks.)
      */
-    const val USE_TEST_ADS = true
+    const val USE_TEST_ADS = false
 
     private fun pick(test: String, real: String) = if (USE_TEST_ADS || real.startsWith("REAL_")) test else real
     val appOpenId: String get() = pick(TestIds.APP_OPEN, RealIds.APP_OPEN)
