@@ -1,9 +1,7 @@
-name: Build Debug APK
+name: Build Release AAB
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
     branches: [ main ]
   workflow_dispatch:
 
@@ -11,55 +9,49 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
 
-      # Android SDK is preinstalled on ubuntu-latest (ANDROID_HOME is set).
-      # Gradle downloads any missing SDK platform automatically.
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee build.log ; exit ${PIPESTATUS[0]}
-        shell: bash
-
-      - name: Show build errors
-        if: failure()
-        shell: bash
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          AL: ${{ secrets.KEY_ALIAS }}
         run: |
-          [ -f build.log ] || exit 0
+          if [ -z "$KS" ] || [ -z "$PW" ] || [ -z "$AL" ]; then
+            echo "::error::Missing secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS"
+            exit 1
+          fi
+
+      - name: Restore keystore
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          AL: ${{ secrets.KEY_ALIAS }}
+        run: |
+          echo "$KS" | base64 -d > "$GITHUB_WORKSPACE/release.jks"
           {
-            echo "## Build error"
-            echo '```'
-            grep -A 15 "What went wrong" build.log || true
-            echo "----- Kotlin errors -----"
-            grep -E "^e: |error:" build.log | sort -u | head -n 40 || true
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "storeFile=release.jks"
+            echo "storePassword=$PW"
+            echo "keyAlias=$AL"
+            echo "keyPassword=$PW"
+          } > keystore.properties
 
-      - name: Upload build log
-        if: failure()
+      - name: Build release AAB
+        run: chmod +x gradlew && ./gradlew :app:bundleRelease --stacktrace
+
+      - name: Upload AAB
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
-          path: build.log
-          if-no-files-found: ignore
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Royal-Water-Sort-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: Royal-Water-Sort-release-aab
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
