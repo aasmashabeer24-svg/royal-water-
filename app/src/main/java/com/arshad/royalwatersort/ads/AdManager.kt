@@ -85,11 +85,11 @@ object AdManager : DefaultLifecycleObserver {
     }
 
     /**
-     * true = always use TEST ads.
+     * Debug builds (APK for your phone) always use Google's TEST ads. Release builds (.aab) use your REAL ads.
      * For the store release: fill RealIds, put your real App ID in AndroidManifest.xml, then set this to false.
      * (If a real ID still starts with "REAL_", the test ID is used automatically, so nothing breaks.)
      */
-    const val USE_TEST_ADS = false
+    val USE_TEST_ADS: Boolean = com.arshad.royalwatersort.BuildConfig.DEBUG
 
     private fun pick(test: String, real: String) = if (USE_TEST_ADS || real.startsWith("REAL_")) test else real
     val appOpenId: String get() = pick(TestIds.APP_OPEN, RealIds.APP_OPEN)
